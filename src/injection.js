@@ -63,6 +63,9 @@ async function main() {
             loadStartupAssets(),
         ]);
     document.documentElement.innerHTML = html;
+    // innerHTML keeps the attributes X set on <html>, e.g. lang="he" dir="rtl", which break the layout
+    document.documentElement.dir = 'ltr';
+    document.documentElement.lang = 'en-US';
 
     let challenge_js_script = document.createElement("script");
     challenge_js_script.innerHTML = challenge_js.replaceAll('SOLVER_URL', chrome.runtime.getURL("solver.html"));

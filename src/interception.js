@@ -1,7 +1,35 @@
 const PUBLIC_TOKENS = [
     "Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA",
 ];
-const NEW_API = `https://${location.hostname}/i/api/graphql`;
+const API_BASE = `https://api.${location.hostname}`;
+const NEW_API = `${API_BASE}/graphql`;
+const QUERY_IDS = {
+    HomeLatestTimelineQuery: "npRVtzkWXZcJd8ynGJ61-A",
+    ListTimeline: "wC7L2s42l-PkfMkztYhJNQ",
+    BookmarkTimeline: "8fb_Ypfw1vc2CjzqfpDvng",
+    NotificationsTimeline: "kELAT4Fh-BJZzXAXCvuKTA",
+    UserTweetsAndReplies: "JttRpZ1SFc67ffAiIdivOw",
+    Likes: "T3d9dQSqYsXq277yhUgNJQ",
+    SearchTimeline: "sWZ1gDRWJeyq091NSuyu8A",
+    TweetDetail: "lAupyVZsL-_LtGuRfwzAaQ",
+    CreateTweet: "XDnXQiTvqHPuGYj-cyt0dQ",
+    DeleteTweet: "nxpZCY2K-I6QoFHAHeojFQ",
+    CreateRetweet: "mbRO74GrOvSfRcJnlMapnQ",
+    DeleteRetweet: "ZyZigVsNiFO6v1dEks1eWg",
+    FavoriteTweet: "lI07N6Otwv1PhnEgXILM7A",
+    UnfavoriteTweet: "ZYKSe-w7KEslx3JhSIk5LA",
+};
+const RELAY_FLAGS = {"__relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider":true,"__relay_internal__pv__xclientsfeaturestweetcomponentssupplementaryframeenabledrelayprovider":false,"__relay_internal__pv__replydownvoteenabledrelayprovider":false,"__relay_internal__pv__xclientsfeaturestweetcomponentspostctapostctafetchenabledrelayprovider":true,"__relay_internal__pv__xclientsfeaturestweetcomponentsgrokanalyzepostrelayprovider":true,"__relay_internal__pv__xclientsfeaturestranslationgroktranslatedpostenabledrelayprovider":true,"__relay_internal__pv__xclientsfeaturestranslationnoteautotranslationenabledrelayprovider":true,"__relay_internal__pv__brandpartnerlabelenabledrelayprovider":false,"__relay_internal__pv__brandpartnerreviewenabledrelayprovider":false,"__relay_internal__pv__xclientsfeaturestweetcomponentsmediavideochaptersfetchenabledrelayprovider":false,"__relay_internal__pv__brandpartnertaggingenabledrelayprovider":false,"__relay_internal__pv__composerv2enabledrelayprovider":false,"__relay_internal__pv__xclientsfeaturestweetliveeventpostcontextliveeventpostcontextenabledrelayprovider":true,"__relay_internal__pv__xclientsfeaturestweetsportspostcontextenabledrelayprovider":true,"__relay_internal__pv__timelineuserbioautotranslationrelayprovider":true};
+const FEATURES = {"rweb_video_screen_enabled":false,"rweb_cashtags_enabled":true,"responsive_web_jetfuel_supplementary_frame_enabled":false,"profile_label_improvements_pcf_label_in_post_enabled":true,"responsive_web_profile_redirect_enabled":true,"rweb_tipjar_consumption_enabled":false,"verified_phone_label_enabled":false,"creator_subscriptions_tweet_preview_api_enabled":true,"responsive_web_graphql_timeline_navigation_enabled":true,"premium_content_api_read_enabled":false,"communities_web_enable_tweet_community_results_fetch":true,"c9s_tweet_anatomy_moderator_badge_enabled":true,"responsive_web_grok_analyze_button_fetch_trends_enabled":false,"responsive_web_grok_analyze_post_followups_enabled":false,"rweb_cashtags_composer_attachment_enabled":true,"responsive_web_jetfuel_frame":true,"rweb_sports_post_context_enabled":true,"x_elections_post_context_enabled":true,"responsive_web_grok_share_attachment_enabled":true,"responsive_web_grok_annotations_enabled":true,"articles_preview_enabled":true,"responsive_web_edit_tweet_api_enabled":true,"rweb_conversational_replies_downvote_enabled":false,"graphql_is_translatable_rweb_tweet_is_translatable_enabled":true,"view_counts_everywhere_api_enabled":true,"longform_notetweets_consumption_enabled":true,"responsive_web_twitter_article_tweet_consumption_enabled":true,"content_disclosure_indicator_enabled":true,"content_disclosure_ai_generated_indicator_enabled":true,"responsive_web_grok_show_grok_translated_post":true,"responsive_web_grok_analysis_button_from_backend":true,"post_ctas_fetch_enabled":false,"freedom_of_speech_not_reach_fetch_enabled":true,"standardized_nudges_misinfo":true,"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled":true,"longform_notetweets_rich_text_read_enabled":true,"longform_notetweets_inline_media_enabled":false,"responsive_web_nested_quote_preview_enabled":true,"responsive_web_grok_image_annotation_enabled":true,"responsive_web_grok_imagine_annotation_enabled":true,"responsive_web_made_on_x_label_enabled":false,"responsive_web_grok_community_note_auto_translation_is_enabled":true,"responsive_web_enhance_cards_enabled":false};
+const CREATE_TWEET_FEATURES = { ...FEATURES };
+for (const feature of [
+    "rweb_video_screen_enabled",
+    "responsive_web_jetfuel_supplementary_frame_enabled",
+    "creator_subscriptions_tweet_preview_api_enabled",
+    "responsive_web_enhance_cards_enabled",
+]) {
+    delete CREATE_TWEET_FEATURES[feature];
+}
 const cursors = {};
 const OTD_INIT_TIME = Date.now();
 
@@ -53,7 +81,7 @@ let timings = {
     user: {},
     search: {},
 }
-let refreshInterval = localStorage.OTDrefreshInterval ? parseInt(localStorage.OTDrefreshInterval) : 35000;
+let refreshInterval = localStorage.OTDrefreshInterval ? parseInt(localStorage.OTDrefreshInterval) : 20000;
 
 function exportState() {
 	const a = document.createElement('a');
@@ -299,7 +327,7 @@ function parseUser(result, id_str) {
     if (result.verification?.verified) {
         user.verified = true;
     }
-    if (result.is_blue_verified) {
+    if (result.is_blue_verified || result.verification?.is_blue_verified) {
         user.verified = true;
         user.verified_type = "Blue";
     }
@@ -397,9 +425,20 @@ if (typeof customElements !== "undefined" && !customElements.get("otd-smart-tag"
     });
 }
 
+function getMediaSizes(info) {
+    const { width = 0, height = 0 } = info ?? {};
+    const fit = (max) => {
+        const scale = Math.min(1, max / Math.max(width, height, 1));
+        return { w: Math.round(width * scale), h: Math.round(height * scale), resize: "fit" };
+    };
+    return { thumb: { w: 150, h: 150, resize: "crop" }, small: fit(680), medium: fit(1200), large: fit(2048) };
+}
+
 function parseTweetResult(result, expandNote) {
-    const limitation = result?.limitedActionResults?.limited_actions?.find((entry) => entry.action === "Reply");
+    const limitedActions = result?.limitedActionResults;
     if (!result?.legacy) result = result?.tweet;
+    const limitation = (limitedActions ?? result?.limited_action_results)?.limited_actions
+        ?.find((entry) => (entry.action ?? entry.limited_action_type) === "Reply");
     const tweet = result?.legacy;
     const user = result?.core?.user_results?.result;
     if (!tweet || !user) return;
@@ -410,6 +449,15 @@ function parseTweetResult(result, expandNote) {
     tweet.id ??= +tweet.id_str;
     tweet.conversation_id = +tweet.conversation_id_str;
     tweet.user = parseUser(user, tweet.user_id_str);
+    if (result.perspective) {
+        tweet.favorited ??= result.perspective.favorited;
+        tweet.retweeted ??= result.perspective.retweeted;
+    }
+    if (result.reply_to_results?.rest_id) {
+        tweet.in_reply_to_status_id_str ??= result.reply_to_results.rest_id;
+        tweet.in_reply_to_user_id_str ??= result.reply_to_user_results?.rest_id;
+        tweet.in_reply_to_screen_name ??= result.reply_to_user_results?.result?.core?.screen_name;
+    }
     if (limitation) {
         tweet.limited_actions_text = limitation.prompt?.subtext?.text || "This tweet has limitations to who can reply.";
     }
@@ -433,6 +481,7 @@ function parseTweetResult(result, expandNote) {
                 media: result.media_entities2.map((media) => ({
                     ...media,
                     url: media.url ?? (media.indices && characters.slice(...media.indices).join("")),
+                    sizes: media.sizes ?? getMediaSizes(media.original_info),
                 })),
             };
         }
@@ -448,7 +497,7 @@ function parseTweetResult(result, expandNote) {
     tweet.text = tweet.full_text ?? tweet.text ?? "";
     addSmartTagFallbacks(tweet, typeof note?.text === "string" ? tweet.entities.smarttags : smarttags);
 
-    const repost = tweet.retweeted_status_result?.result ?? result.retweeted_tweet_results?.result;
+    const repost = tweet.retweeted_status_result?.result ?? tweet.retweeted_status_results?.result ?? result.retweeted_tweet_results?.result;
     if (repost) {
         const parsed = parseTweetResult(repost, localStorage.OTDenableAutoExpand === "1");
         if (parsed) tweet.retweeted_status = parsed;
@@ -495,10 +544,82 @@ function getCurrentUserId() {
 function generateParams(features, variables, fieldToggles) {
     let params = new URLSearchParams();
     params.append("variables", JSON.stringify(variables));
-    params.append("features", JSON.stringify({ rweb_cashtags_enabled: true, ...features }));
+    params.append("features", JSON.stringify(features));
     if (fieldToggles) params.append("fieldToggles", JSON.stringify(fieldToggles));
 
     return params.toString();
+}
+
+function queryUrl(name) {
+    return `${NEW_API}/${QUERY_IDS[name]}/${name}`;
+}
+
+function relayQueryUrl(name, variables) {
+    return `${queryUrl(name)}?${new URLSearchParams({ variables: JSON.stringify({ ...variables, ...RELAY_FLAGS }) })}`;
+}
+
+function mutationBody(name, variables, features) {
+    return JSON.stringify({ variables, features, queryId: QUERY_IDS[name] });
+}
+
+function tweetDetailUrl(tweet_id) {
+    return `${queryUrl("TweetDetail")}?${generateParams(
+        FEATURES,
+        {"focalTweetId":tweet_id,"with_rux_injections":false,"rankingMode":"Relevance","includePromotedContent":false,"withCommunity":true,"withQuickPromoteEligibilityTweetFields":true,"withBirdwatchNotes":true,"withVoice":true},
+        {"withPayments":false,"withDmBlocks":false,"withArticleRichContentState":true,"withArticlePlainText":false,"withArticleSummaryText":true,"withArticleVoiceOver":true,"withGrokAnalyze":false,"withDisallowedReplyControls":false}
+    )}`;
+}
+
+function normalizeEntry(entry) {
+    if (!entry) return entry;
+    const content = entry.content && {
+        ...entry.content,
+        items: entry.content.items?.map((item) => ({ ...item, entryId: item.entryId ?? item.entry_id })),
+    };
+    return {
+        ...entry,
+        entryId: entry.entryId ?? entry.entry_id,
+        sortIndex: entry.sortIndex ?? entry.sort_index,
+        content,
+    };
+}
+
+function normalizeInstructions(instructions) {
+    return (instructions ?? []).map((instruction) => ({
+        ...instruction,
+        type: instruction.type ?? instruction.__typename,
+        ...(instruction.entries && { entries: instruction.entries.map(normalizeEntry) }),
+        ...(instruction.entry && { entry: normalizeEntry(instruction.entry) }),
+    }));
+}
+
+function applyWebHeaders(xhr) {
+    const headers = {};
+    for (const [name, value] of Object.entries(xhr.modReqHeaders)) {
+        headers[name.toLowerCase()] = value;
+    }
+    delete headers["x-twitter-client-version"];
+    headers["accept"] = "*/*";
+    headers["x-twitter-active-user"] = document.hidden ? "no" : "yes";
+    headers["x-twitter-client-language"] = (document.documentElement.lang || navigator.language).toLowerCase();
+    if (!new URL(xhr.modUrl).hostname.startsWith("upload.")) {
+        headers["timezone"] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
+    xhr.modReqHeaders = headers;
+}
+
+function getMinimumRefreshPeriod(feedType, period) {
+    const path = {
+        home: "/1.1/statuses/home_timeline.json",
+        list: "/1.1/lists/statuses.json",
+        usertweets: "/1.1/statuses/user_timeline.json",
+    }[feedType];
+    if (path && !proxyRoutes.find((route) => route.path === path)?.openHandler) return period;
+    return Math.max(period, refreshInterval / 1000);
+}
+
+function isTooEarly(lastTime) {
+    return Date.now() - lastTime < refreshInterval * 0.75;
 }
 
 function extractAssignedJSON(html, varName = "window.__INITIAL_STATE__") {
@@ -679,70 +800,49 @@ const proxyRoutes = [
         path: "/1.1/statuses/home_timeline.json",
         method: "GET",
         beforeRequest: (xhr) => {
-            try {
-                let url = new URL(xhr.modUrl);
-                let params = new URLSearchParams(url.search);
-                let variables = {"count":40,"includePromotedContent":true,"latestControlAvailable":true};
-                let features = {"rweb_video_screen_enabled":false,"profile_label_improvements_pcf_label_in_post_enabled":true,"responsive_web_profile_redirect_enabled":false,"rweb_tipjar_consumption_enabled":true,"verified_phone_label_enabled":false,"creator_subscriptions_tweet_preview_api_enabled":true,"responsive_web_graphql_timeline_navigation_enabled":true,"responsive_web_graphql_skip_user_profile_image_extensions_enabled":false,"premium_content_api_read_enabled":false,"communities_web_enable_tweet_community_results_fetch":true,"c9s_tweet_anatomy_moderator_badge_enabled":true,"responsive_web_grok_analyze_button_fetch_trends_enabled":false,"responsive_web_grok_analyze_post_followups_enabled":true,"responsive_web_jetfuel_frame":true,"responsive_web_grok_share_attachment_enabled":true,"articles_preview_enabled":true,"responsive_web_edit_tweet_api_enabled":true,"graphql_is_translatable_rweb_tweet_is_translatable_enabled":true,"view_counts_everywhere_api_enabled":true,"longform_notetweets_consumption_enabled":true,"responsive_web_twitter_article_tweet_consumption_enabled":true,"tweet_awards_web_tipping_enabled":false,"responsive_web_grok_show_grok_translated_post":false,"responsive_web_grok_analysis_button_from_backend":true,"creator_subscriptions_quote_tweet_preview_enabled":false,"freedom_of_speech_not_reach_fetch_enabled":true,"standardized_nudges_misinfo":true,"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled":true,"longform_notetweets_rich_text_read_enabled":true,"longform_notetweets_inline_media_enabled":true,"responsive_web_grok_image_annotation_enabled":true,"responsive_web_grok_imagine_annotation_enabled":true,"responsive_web_grok_community_note_auto_translation_is_enabled":false,"responsive_web_enhance_cards_enabled":false};
-
-                let max_id = params.get("max_id");
-                let since_id = params.get("since_id");
-                let user_id = xhr.modReqHeaders["x-act-as-user-id"] ?? params.get("user_id") ?? getCurrentUserId();
-                if(params.get("user_id")) {
-                    xhr.storage.user_id = params.get("user_id");
-                }
-                if (max_id) {
-                    let bn = BigInt(params.get("max_id"));
-                    bn += BigInt(1);
-                    if (cursors[`home-${user_id}-${bn}`]) {
-                        variables.cursor = cursors[`home-${user_id}-${bn}`];
-                        // xhr.storage.cursor = true;
-                    }
-                }
-                if (since_id) {
-                    let bn = BigInt(params.get("since_id"));
-                    if (cursors[`home-${user_id}-${bn}-top`]) {
-                        variables.cursor = cursors[`home-${user_id}-${bn}-top`];
-                        xhr.storage.cursor = true;
-                        xhr.storage.since_id = since_id;
-                    }
-                }
-                xhr.modUrl = `${NEW_API}/cWF3cqWadLlIXA6KJWhcew/HomeLatestTimeline?${generateParams(
-                    features,
-                    variables
-                )}`;
-            } catch (e) {
-                console.error(e);
-            }
+            const params = new URL(xhr.modUrl).searchParams;
+            xhr.storage.max_id = params.get("max_id");
+            xhr.storage.since_id = params.get("since_id");
+            xhr.storage.isWebQuery = true;
+            xhr.modMethod = "POST";
+            xhr.modUrl = queryUrl("HomeLatestTimelineQuery");
         },
         openHandler: (xhr, method, url, async, username, password) => {
-            let user_id = xhr.modReqHeaders["x-act-as-user-id"] ?? xhr.storage.user_id ?? getCurrentUserId();
-            xhr.storage.user_id = user_id;
-            if(!timings.home[user_id]) {
-                timings.home[user_id] = 0;
-            }
-            if(Date.now() - timings.home[user_id] < refreshInterval && xhr.storage.cursor && Math.random() > 0.6) {
-                xhr.storage.cancelled = true;
-            } else {
-                xhr.open(method, url, async, username, password);
-                timings.home[user_id] = Date.now();
-            }
+            xhr.open(method, url, async, username, password);
         },
         sendHandler: (xhr, data) => {
-            if(xhr.storage.cancelled) {
+            const user_id = xhr.storage.user_id;
+            if(xhr.storage.since_id && isTooEarly(timings.home[user_id] ?? 0)) {
+                xhr.storage.cancelled = true;
                 emulateResponse(xhr);
             } else {
+                timings.home[user_id] = Date.now();
                 xhr.send(data);
             }
         },
         beforeSendHeaders: (xhr) => {
             xhr.storage.user_id = xhr.modReqHeaders["x-act-as-user-id"] ?? getCurrentUserId();
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] = PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
             // updateFollows(xhr.storage.user_id);
+        },
+        beforeSendBody: (xhr, body) => {
+            if (!xhr.storage.isWebQuery) return body;
+            const { user_id, max_id, since_id } = xhr.storage;
+            const cursor = since_id
+                ? cursors[`home-${user_id}-${since_id}-top`]
+                : max_id && cursors[`home-${user_id}-${BigInt(max_id) + 1n}`];
+            return JSON.stringify({
+                queryId: QUERY_IDS.HomeLatestTimelineQuery,
+                variables: {
+                    count: 20,
+                    cursor: cursor || null,
+                    enableRanking: false,
+                    requestContext: cursor ? null : "launch",
+                    seenTweetIds: [],
+                    ...RELAY_FLAGS,
+                },
+            });
         },
         afterRequest: (xhr) => {
             if(xhr.storage.cancelled) {
@@ -758,10 +858,7 @@ const proxyRoutes = [
                 console.error(e);
                 return [];
             }
-            if (data.errors && data.errors[0]) {
-                return [];
-            }
-            let instructions = data.data.home.home_timeline_urt.instructions;
+            let instructions = normalizeInstructions(data?.data?.home?.home_timeline_urt?.instructions);
             let entries = instructions.find((i) => i.type === "TimelineAddEntries");
             if (!entries) {
                 return [];
@@ -877,8 +974,7 @@ const proxyRoutes = [
             try {
                 let url = new URL(xhr.modUrl);
                 let params = new URLSearchParams(url.search);
-                let variables = { count: 40, includePromotedContent: false };
-                let features = {"rweb_video_screen_enabled":false,"payments_enabled":false,"profile_label_improvements_pcf_label_in_post_enabled":true,"rweb_tipjar_consumption_enabled":true,"verified_phone_label_enabled":false,"creator_subscriptions_tweet_preview_api_enabled":true,"responsive_web_graphql_timeline_navigation_enabled":true,"responsive_web_graphql_skip_user_profile_image_extensions_enabled":false,"premium_content_api_read_enabled":false,"communities_web_enable_tweet_community_results_fetch":true,"c9s_tweet_anatomy_moderator_badge_enabled":true,"responsive_web_grok_analyze_button_fetch_trends_enabled":false,"responsive_web_grok_analyze_post_followups_enabled":true,"responsive_web_jetfuel_frame":true,"responsive_web_grok_share_attachment_enabled":true,"articles_preview_enabled":true,"responsive_web_edit_tweet_api_enabled":true,"graphql_is_translatable_rweb_tweet_is_translatable_enabled":true,"view_counts_everywhere_api_enabled":true,"longform_notetweets_consumption_enabled":true,"responsive_web_twitter_article_tweet_consumption_enabled":true,"tweet_awards_web_tipping_enabled":false,"responsive_web_grok_show_grok_translated_post":false,"responsive_web_grok_analysis_button_from_backend":false,"creator_subscriptions_quote_tweet_preview_enabled":false,"freedom_of_speech_not_reach_fetch_enabled":true,"standardized_nudges_misinfo":true,"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled":true,"longform_notetweets_rich_text_read_enabled":true,"longform_notetweets_inline_media_enabled":true,"responsive_web_grok_image_annotation_enabled":true,"responsive_web_grok_community_note_auto_translation_is_enabled":false,"responsive_web_enhance_cards_enabled":false};
+                let variables = { listId: null, count: 20, cursor: null };
 
                 let list_id = params.get("list_id");
                 let max_id = params.get("max_id");
@@ -888,39 +984,32 @@ const proxyRoutes = [
                     bn += BigInt(1);
                     if (cursors[`list-${list_id}-${bn}`]) {
                         variables.cursor = cursors[`list-${list_id}-${bn}`];
-                        xhr.storage.cursor = true;
                     }
                 }
                 if (since_id) {
                     let bn = BigInt(params.get("since_id"));
                     if (cursors[`list-${list_id}-${bn}-top`]) {
                         variables.cursor = cursors[`list-${list_id}-${bn}-top`];
-                        xhr.storage.cursor = true;
                     }
                 }
                 variables.listId = list_id;
                 xhr.storage.list_id = list_id;
-                xhr.modUrl = `${NEW_API}/l411pL-GRg-AKo_a2rmYjg/ListLatestTweetsTimeline?${generateParams(
-                    features,
-                    variables
-                )}`;
+                xhr.storage.isPoll = !!since_id;
+                xhr.modUrl = relayQueryUrl("ListTimeline", variables);
             } catch (e) {
                 console.error(e);
             }
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] = PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         openHandler: (xhr, method, url, async, username, password) => {
             const list_id = xhr.storage.list_id;
             if(!timings.list[list_id]) {
                 timings.list[list_id] = 0;
             }
-            if(Date.now() - timings.list[list_id] < refreshInterval && xhr.storage.cursor) {
+            if(isTooEarly(timings.list[list_id]) && xhr.storage.isPoll) {
                 xhr.storage.cancelled = true;
             } else {
                 xhr.open(method, url, async, username, password);
@@ -945,9 +1034,9 @@ const proxyRoutes = [
                 console.error(e);
                 return [];
             }
-            let list = data?.data?.list?.tweets_timeline?.timeline?.instructions?.find(
-                (i) => i.type === "TimelineAddEntries"
-            );
+            let list = normalizeInstructions(
+                (data?.data?.list_by_rest_id_v2 ?? data?.data?.list)?.tweets_timeline?.timeline?.instructions
+            ).find((i) => i.type === "TimelineAddEntries");
             if (!list) return [];
             list = list.entries;
             let tweets = [];
@@ -1015,31 +1104,9 @@ const proxyRoutes = [
                 let variables = {
                     count: 20,
                     includePromotedContent: false,
-                    withQuickPromoteEligibilityTweetFields: false,
+                    withCommunity: true,
+                    withQuickPromoteEligibilityTweetFields: true,
                     withVoice: true,
-                    withV2Timeline: true,
-                };
-                let features = {
-                    rweb_lists_timeline_redesign_enabled: false,
-                    responsive_web_graphql_exclude_directive_enabled: true,
-                    verified_phone_label_enabled: false,
-                    creator_subscriptions_tweet_preview_api_enabled: true,
-                    responsive_web_graphql_timeline_navigation_enabled: true,
-                    responsive_web_graphql_skip_user_profile_image_extensions_enabled: false,
-                    tweetypie_unmention_optimization_enabled: true,
-                    responsive_web_edit_tweet_api_enabled: true,
-                    graphql_is_translatable_rweb_tweet_is_translatable_enabled: true,
-                    view_counts_everywhere_api_enabled: true,
-                    longform_notetweets_consumption_enabled: true,
-                    responsive_web_twitter_article_tweet_consumption_enabled: false,
-                    tweet_awards_web_tipping_enabled: false,
-                    freedom_of_speech_not_reach_fetch_enabled: true,
-                    standardized_nudges_misinfo: true,
-                    tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: true,
-                    longform_notetweets_rich_text_read_enabled: true,
-                    longform_notetweets_inline_media_enabled: true,
-                    responsive_web_media_download_video_enabled: false,
-                    responsive_web_enhance_cards_enabled: false,
                 };
 
                 if (!user_id) {
@@ -1054,33 +1121,26 @@ const proxyRoutes = [
                     bn += BigInt(1);
                     if (cursors[`${variables.userId}-${bn}`]) {
                         variables.cursor = cursors[`${variables.userId}-${bn}`];
-                        xhr.storage.cursor = true;
                     }
                 }
                 if (since_id) {
                     let bn = BigInt(params.get("since_id"));
                     if (cursors[`${variables.userId}-${bn}-top`]) {
                         variables.cursor = cursors[`${variables.userId}-${bn}-top`];
-                        xhr.storage.cursor = true;
                     }
                 }
                 xhr.storage.user_id = variables.userId;
 
-                xhr.modUrl = `${NEW_API}/wxoVeDnl0mP7VLhe6mTOdg/UserTweetsAndReplies?${generateParams(
-                    features,
-                    variables
-                )}`;
+                xhr.storage.isPoll = !!since_id;
+                xhr.modUrl = `${queryUrl("UserTweetsAndReplies")}?${generateParams(FEATURES, variables)}`;
             } catch (e) {
                 console.error(e);
             }
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
             // delete xhr.modReqHeaders["x-act-as-user-id"];
         },
         openHandler: (xhr, method, url, async, username, password) => {
@@ -1088,7 +1148,7 @@ const proxyRoutes = [
             if(!timings.user[user_id]) {
                 timings.user[user_id] = 0;
             }
-            if(Date.now() - timings.user[user_id] < refreshInterval && xhr.storage.cursor) {
+            if(isTooEarly(timings.user[user_id]) && xhr.storage.isPoll) {
                 xhr.storage.cancelled = true;
             } else {
                 xhr.open(method, url, async, username, password);
@@ -1113,7 +1173,8 @@ const proxyRoutes = [
                 console.error(e);
                 return [];
             }
-            let instructions = data?.data?.user?.result?.timeline_v2?.timeline?.instructions;
+            let userResult = data?.data?.user?.result;
+            let instructions = (userResult?.timeline ?? userResult?.timeline_v2)?.timeline?.instructions;
             let entries = instructions?.find((e) => e.type === "TimelineAddEntries");
             if (!entries) {
                 return [];
@@ -1204,11 +1265,7 @@ const proxyRoutes = [
             try {
                 let url = new URL(xhr.modUrl);
                 let params = new URLSearchParams(url.search);
-                let variables = {
-                    "count": 40,
-                    "includePromotedContent":false
-                };
-                let features = {"graphql_timeline_v2_bookmark_timeline":true,"blue_business_profile_image_shape_enabled":true,"responsive_web_graphql_exclude_directive_enabled":true,"verified_phone_label_enabled":false,"responsive_web_graphql_timeline_navigation_enabled":true,"responsive_web_graphql_skip_user_profile_image_extensions_enabled":false,"tweetypie_unmention_optimization_enabled":true,"vibe_api_enabled":true,"responsive_web_edit_tweet_api_enabled":true,"graphql_is_translatable_rweb_tweet_is_translatable_enabled":true,"view_counts_everywhere_api_enabled":true,"longform_notetweets_consumption_enabled":true,"tweet_awards_web_tipping_enabled":false,"freedom_of_speech_not_reach_fetch_enabled":true,"standardized_nudges_misinfo":true,"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled":false,"interactive_text_enabled":true,"responsive_web_text_conversations_enabled":false,"longform_notetweets_rich_text_read_enabled":true,"responsive_web_enhance_cards_enabled":false};
+                let variables = { count: 20, cursor: null };
 
                 let max_id = params.get("max_id");
                 if (max_id) {
@@ -1222,21 +1279,15 @@ const proxyRoutes = [
                     }
                 }
 
-                xhr.modUrl = `${NEW_API}/3OjEFzT2VjX-X7w4KYBJRg/Bookmarks?${generateParams(
-                    features,
-                    variables
-                )}`;
+                xhr.modUrl = relayQueryUrl("BookmarkTimeline", variables);
             } catch (e) {
                 console.error(e);
             }
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
             // delete xhr.modReqHeaders["x-act-as-user-id"];
         },
         // artificially slow down, because theres an invisible rate limit that gets hit after a few hours
@@ -1259,7 +1310,7 @@ const proxyRoutes = [
             // if (data.errors && data.errors[0]) {
             //     return [];
             // }
-            let instructions = data?.data?.bookmark_timeline_v2?.timeline?.instructions;
+            let instructions = normalizeInstructions(data?.data?.bookmark_timeline_v2?.timeline?.instructions);
             let entries = instructions?.find((e) => e.type === "TimelineAddEntries");
             if (!entries) {
                 return [];
@@ -1324,16 +1375,13 @@ const proxyRoutes = [
                 cursor = cursors[`notifications-${user_id}-bottom`];
             }
 
-            xhr.modUrl = `https://${location.hostname}/i/api/2/notifications/all.json?include_profile_interstitial_type=1&include_blocking=1&include_blocked_by=1&include_followed_by=1&include_want_retweets=1&include_mute_edge=1&include_can_dm=1&include_can_media_tag=1&include_ext_has_nft_avatar=1&include_ext_is_blue_verified=1&include_ext_verified_type=1&include_ext_profile_image_shape=1&skip_status=1&cards_platform=Web-12&include_cards=1&include_ext_alt_text=true&include_ext_limited_action_results=true&include_quote_count=true&include_reply_count=1&tweet_mode=extended&include_ext_views=true&include_entities=true&include_user_entities=true&include_ext_media_color=true&include_ext_media_availability=true&include_ext_sensitive_media_warning=true&include_ext_trusted_friends_metadata=true&send_error_codes=true&simple_quoted_tweet=true&count=20&requestContext=launch&ext=mediaStats%2ChighlightedLabel%2ChasNftAvatar%2CvoiceInfo%2CbirdwatchPivot%2CsuperFollowMetadata%2CunmentionInfo%2CeditControl${cursor ? `&cursor=${cursor}` : ''}`;
+            xhr.modUrl = `${API_BASE}/2/notifications/all.json?include_profile_interstitial_type=1&include_blocking=1&include_blocked_by=1&include_followed_by=1&include_want_retweets=1&include_mute_edge=1&include_can_dm=1&include_can_media_tag=1&include_ext_has_nft_avatar=1&include_ext_is_blue_verified=1&include_ext_verified_type=1&include_ext_profile_image_shape=1&skip_status=1&cards_platform=Web-12&include_cards=1&include_ext_alt_text=true&include_ext_limited_action_results=true&include_quote_count=true&include_reply_count=1&tweet_mode=extended&include_ext_views=true&include_entities=true&include_user_entities=true&include_ext_media_color=true&include_ext_media_availability=true&include_ext_sensitive_media_warning=true&include_ext_trusted_friends_metadata=true&send_error_codes=true&simple_quoted_tweet=true&count=20&requestContext=launch&ext=mediaStats%2ChighlightedLabel%2ChasNftAvatar%2CvoiceInfo%2CbirdwatchPivot%2CsuperFollowMetadata%2CunmentionInfo%2CeditControl${cursor ? `&cursor=${cursor}` : ''}`;
         },
         beforeSendHeaders: (xhr) => {
             xhr.storage.user_id = xhr.modReqHeaders["x-act-as-user-id"] ?? getCurrentUserId();
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = navigator.language.split("-")[0];
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             if(xhr.storage.notifications) {
@@ -1496,76 +1544,36 @@ const proxyRoutes = [
         path: "/1.1/statuses/mentions_timeline.json",
         method: "GET",
         beforeRequest: (xhr) => {
-            const params = new URLSearchParams(xhr.modUrl);
+            const params = new URL(xhr.modUrl).searchParams;
             const since_id = params.get("since_id");
             const max_id = params.get("max_id");
-            const user_id = xhr.modReqHeaders["x-act-as-user-id"] ?? params.get("user_id") ?? getCurrentUserId();
-            xhr.storage.user_id = user_id;
-            let cursor;
-            if(since_id && cursors[`mentions-${user_id}-top`]) {
-                cursor = cursors[`mentions-${user_id}-top`];
-            } else if(max_id && cursors[`mentions-${user_id}-bottom`]) {
-                cursor = cursors[`mentions-${user_id}-bottom`];
-            }
+            const cursor = since_id
+                ? cursors[`mentions-${since_id}-top`]
+                : max_id && cursors[`mentions-${BigInt(max_id) + 1n}`];
 
-            xhr.modUrl = `https://${location.hostname}/i/api/2/notifications/mentions.json?include_profile_interstitial_type=1&include_blocking=1&include_blocked_by=1&include_followed_by=1&include_want_retweets=1&include_mute_edge=1&include_can_dm=1&include_can_media_tag=1&include_ext_has_nft_avatar=1&include_ext_is_blue_verified=1&include_ext_verified_type=1&include_ext_profile_image_shape=1&skip_status=1&cards_platform=Web-12&include_cards=1&include_ext_alt_text=true&include_ext_limited_action_results=true&include_quote_count=true&include_reply_count=1&tweet_mode=extended&include_ext_views=true&include_entities=true&include_user_entities=true&include_ext_media_color=true&include_ext_media_availability=true&include_ext_sensitive_media_warning=true&include_ext_trusted_friends_metadata=true&send_error_codes=true&simple_quoted_tweet=true&count=20&requestContext=launch&ext=mediaStats%2ChighlightedLabel%2ChasNftAvatar%2CvoiceInfo%2CbirdwatchPivot%2CsuperFollowMetadata%2CunmentionInfo%2CeditControl${cursor ? `&cursor=${cursor}` : ''}`;
+            xhr.modUrl = relayQueryUrl("NotificationsTimeline", { timelineType: "Mentions", count: 20, cursor: cursor || null });
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] = PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             try {
                 const response = JSON.parse(xhr.responseText);
-                const entries = response.timeline.instructions.find((i) => i.addEntries).addEntries.entries;
-                const go = response.globalObjects;
-                const tweets = [];
-                for(let entry of entries) {
-                    if(entry.entryId.startsWith("notification-")) {
-                        const sortIndex = entry.sortIndex;
-                        const item = entry.content.item;
-                        const type = item.clientEventInfo.element;
-
-                        switch(type) {
-                            case "user_mentioned_you":
-                            case "user_replied_to_your_tweet": 
-                            case "user_quoted_your_tweet":{
-                                const tweetId = item.content.tweet.id;
-                                const tweet = go.tweets[tweetId];
-                                if(!tweet) continue;
-                                tweet.user = go.users[tweet.user_id_str];
-
-                                if(tweet.quoted_status_id_str) {
-                                    tweet.quoted_status = go.tweets[tweet.quoted_status_id_str];
-                                    tweet.quoted_status.user = go.users[tweet.quoted_status.user_id_str];
-                                }
-                                
-                                tweets.push(tweet);
-                                break;
-                            }
-                        }
+                const timeline = response.data?.viewer_v2?.user_results?.result?.notification_timeline?.timeline;
+                const entries = normalizeInstructions(timeline?.instructions).find((i) => i.type === "TimelineAddEntries")?.entries ?? [];
+                const tweets = entries
+                    .filter((e) => e.entryId.startsWith("notification-") && e.content.itemContent?.tweet_results?.result)
+                    .map((e) => parseTweet(e.content.itemContent.tweet_results.result))
+                    .filter((t) => t);
+                const getCursor = (type) => entries.find((e) => e.content?.cursor_type === type)?.content.value;
+                if (tweets.length) {
+                    for (const tweet of tweets.slice(0, 2)) {
+                        cursors[`mentions-${tweet.id_str}-top`] = getCursor("Top");
                     }
+                    cursors[`mentions-${tweets[tweets.length - 1].id_str}`] = getCursor("Bottom");
                 }
-                const cursorTop = entries.find(
-                    (e) =>
-                        e.entryId.startsWith("sq-cursor-top-") ||
-                        e.entryId.startsWith("cursor-top-")
-                )?.content?.operation?.cursor?.value;
-                if(cursorTop) {
-                    cursors[`mentions-${xhr.storage.user_id}-top`] = cursorTop;
-                }
-                const cursorBottom = entries.find(
-                    (e) =>
-                        e.entryId.startsWith("sq-cursor-bottom-") ||
-                        e.entryId.startsWith("cursor-bottom-")
-                )?.content?.operation?.cursor?.value;
-                if(cursorBottom) {
-                    cursors[`mentions-${xhr.storage.user_id}-bottom`] = cursorBottom;
-                }
-                
+
                 return tweets;
             } catch (e) {
                 console.error(`Error parsing mentions`, e);
@@ -1586,24 +1594,9 @@ const proxyRoutes = [
                     "userId": user_id,
                     "count": 50,
                     "includePromotedContent": false,
-                    "withSuperFollowsUserFields": true,
-                    "withDownvotePerspective": false,
-                    "withReactionsMetadata": false,
-                    "withReactionsPerspective": false,
-                    "withSuperFollowsTweetFields": true,
                     "withClientEventToken": false,
                     "withBirdwatchNotes": false,
-                    "withVoice": true,
-                    "withV2Timeline": true
-                };
-                let features = {
-                    "dont_mention_me_view_api_enabled": true,
-                    "interactive_text_enabled": true,
-                    "responsive_web_uc_gql_enabled": false,
-                    "vibe_tweet_context_enabled": false,
-                    "responsive_web_edit_tweet_api_enabled": false,
-                    "standardized_nudges_misinfo": false,
-                    "responsive_web_enhance_cards_enabled": false
+                    "withVoice": true
                 };
 
                 let max_id = params.get("max_id");
@@ -1616,21 +1609,15 @@ const proxyRoutes = [
                 }
                 xhr.storage.user_id = variables.userId;
 
-                xhr.modUrl = `${NEW_API}/vni8vUvtZvJoIsl49VPudg/Likes?${generateParams(
-                    features,
-                    variables
-                )}`;
+                xhr.modUrl = `${queryUrl("Likes")}?${generateParams(FEATURES, variables)}`;
             } catch (e) {
                 console.error(e);
             }
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
             // delete xhr.modReqHeaders["x-act-as-user-id"];
         },
         afterRequest: (xhr) => {
@@ -1644,7 +1631,8 @@ const proxyRoutes = [
             // if (data.errors && data.errors[0]) {
             //     return [];
             // }
-            let instructions = data?.data?.user?.result?.timeline_v2?.timeline?.instructions;
+            let userResult = data?.data?.user?.result;
+            let instructions = (userResult?.timeline ?? userResult?.timeline_v2)?.timeline?.instructions;
             let entries = instructions?.find((e) => e.type === "TimelineAddEntries");
             if (!entries) {
                 return [];
@@ -1681,22 +1669,16 @@ const proxyRoutes = [
         method: "POST",
         beforeRequest: (xhr) => {
             const isFavorite = xhr.modUrl.includes("create.json");
-            xhr.storage.isFavorite = isFavorite;
-
-            xhr.modUrl = isFavorite ? 
-                `https://${location.hostname}/i/api/graphql/lI07N6Otwv1PhnEgXILM7A/FavoriteTweet` : 
-                `https://${location.hostname}/i/api/graphql/ZYKSe-w7KEslx3JhSIk5LA/UnfavoriteTweet`;
+            xhr.storage.query = isFavorite ? "FavoriteTweet" : "UnfavoriteTweet";
+            xhr.modUrl = queryUrl(xhr.storage.query);
         },
         sendHandler: (xhr, data) => {
             const tweet_id = new URLSearchParams(data).get("id");
-            xhr.send(JSON.stringify({"variables":{"tweet_id":tweet_id},"queryId":xhr.storage.isFavorite ? "lI07N6Otwv1PhnEgXILM7A" : "ZYKSe-w7KEslx3JhSIk5LA"}));
+            xhr.send(mutationBody(xhr.storage.query, { tweet_id }));
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] = PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             return {};
@@ -1728,10 +1710,7 @@ const proxyRoutes = [
         path: "/1.1/users/show.json",
         method: "GET",
         beforeSendHeaders: (xhr) => {
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] = PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
     },
     // Search
@@ -1748,14 +1727,9 @@ const proxyRoutes = [
                     querySource: "typed_query",
                     product: "Latest",
                 };
-                let features = {"responsive_web_graphql_exclude_directive_enabled":true,"verified_phone_label_enabled":false,"creator_subscriptions_tweet_preview_api_enabled":true,"responsive_web_graphql_timeline_navigation_enabled":true,"responsive_web_graphql_skip_user_profile_image_extensions_enabled":false,"communities_web_enable_tweet_community_results_fetch":true,"c9s_tweet_anatomy_moderator_badge_enabled":true,"tweetypie_unmention_optimization_enabled":true,"responsive_web_edit_tweet_api_enabled":true,"graphql_is_translatable_rweb_tweet_is_translatable_enabled":true,"view_counts_everywhere_api_enabled":true,"longform_notetweets_consumption_enabled":true,"responsive_web_twitter_article_tweet_consumption_enabled":true,"tweet_awards_web_tipping_enabled":false,"freedom_of_speech_not_reach_fetch_enabled":true,"standardized_nudges_misinfo":true,"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled":true,"rweb_video_timestamps_enabled":true,"longform_notetweets_rich_text_read_enabled":true,"longform_notetweets_inline_media_enabled":true,"responsive_web_enhance_cards_enabled":false};
-
                 xhr.storage.query = variables.rawQuery;
                 xhr.storage.cursor = params.get("since_id");
-                xhr.modUrl = `${NEW_API}/l0dLMlz_fHji3FT8AfrvxA/SearchTimeline?${generateParams(
-                    features,
-                    variables
-                )}`;
+                xhr.modUrl = `${queryUrl("SearchTimeline")}?${generateParams(FEATURES, variables)}`;
             } catch (e) {
                 console.error(e);
             }
@@ -1780,11 +1754,8 @@ const proxyRoutes = [
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             if(xhr.storage.cancelled) {
@@ -1865,44 +1836,15 @@ const proxyRoutes = [
                     querySource: "typed_query",
                     product: "People",
                 };
-                let features = {
-                    rweb_lists_timeline_redesign_enabled: false,
-                    responsive_web_graphql_exclude_directive_enabled: true,
-                    verified_phone_label_enabled: false,
-                    creator_subscriptions_tweet_preview_api_enabled: true,
-                    responsive_web_graphql_timeline_navigation_enabled: true,
-                    responsive_web_graphql_skip_user_profile_image_extensions_enabled: false,
-                    tweetypie_unmention_optimization_enabled: true,
-                    responsive_web_edit_tweet_api_enabled: true,
-                    graphql_is_translatable_rweb_tweet_is_translatable_enabled: true,
-                    view_counts_everywhere_api_enabled: true,
-                    longform_notetweets_consumption_enabled: true,
-                    responsive_web_twitter_article_tweet_consumption_enabled: false,
-                    tweet_awards_web_tipping_enabled: false,
-                    freedom_of_speech_not_reach_fetch_enabled: true,
-                    standardized_nudges_misinfo: true,
-                    tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: true,
-                    longform_notetweets_rich_text_read_enabled: true,
-                    longform_notetweets_inline_media_enabled: true,
-                    responsive_web_media_download_video_enabled: false,
-                    responsive_web_enhance_cards_enabled: false,
-                };
-
-                xhr.modUrl = `${NEW_API}/nK1dw4oV3k4w5TdtcAdSww/SearchTimeline?${generateParams(
-                    features,
-                    variables
-                )}`;
+                xhr.modUrl = `${queryUrl("SearchTimeline")}?${generateParams(FEATURES, variables)}`;
             } catch (e) {
                 console.error(e);
             }
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             let data;
@@ -1963,14 +1905,11 @@ const proxyRoutes = [
         path: "/1.1/statuses/update.json",
         method: "POST",
         beforeRequest: (xhr) => {
-            xhr.modUrl = `https://${location.hostname}/i/api/graphql/oB-5XsHNAbjvARJEc8CZFw/CreateTweet`;
+            xhr.modUrl = queryUrl("CreateTweet");
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] = PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         beforeSendBody: (xhr, body) => {
             let params = Object.fromEntries(new URLSearchParams(body));
@@ -2002,11 +1941,7 @@ const proxyRoutes = [
                 variables.attachment_url = params.attachment_url;
             }
 
-            return JSON.stringify({
-                variables,
-                features: {"communities_web_enable_tweet_community_results_fetch":true,"c9s_tweet_anatomy_moderator_badge_enabled":true,"tweetypie_unmention_optimization_enabled":true,"responsive_web_edit_tweet_api_enabled":true,"graphql_is_translatable_rweb_tweet_is_translatable_enabled":true,"view_counts_everywhere_api_enabled":true,"longform_notetweets_consumption_enabled":true,"responsive_web_twitter_article_tweet_consumption_enabled":true,"tweet_awards_web_tipping_enabled":false,"creator_subscriptions_quote_tweet_preview_enabled":false,"longform_notetweets_rich_text_read_enabled":true,"longform_notetweets_inline_media_enabled":true,"articles_preview_enabled":true,"rweb_video_timestamps_enabled":true,"rweb_tipjar_consumption_enabled":true,"responsive_web_graphql_exclude_directive_enabled":true,"verified_phone_label_enabled":false,"freedom_of_speech_not_reach_fetch_enabled":true,"standardized_nudges_misinfo":true,"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled":true,"responsive_web_graphql_skip_user_profile_image_extensions_enabled":false,"responsive_web_graphql_timeline_navigation_enabled":true,"responsive_web_enhance_cards_enabled":false},
-                queryId: "oB-5XsHNAbjvARJEc8CZFw",
-            });
+            return mutationBody("CreateTweet", variables, CREATE_TWEET_FEATURES);
         },
         afterRequest: (xhr) => {
             let data;
@@ -2033,26 +1968,17 @@ const proxyRoutes = [
                 /\/1.1\/statuses\/retweet\/(\d+).json/
             )[1];
             xhr.storage.retweeter = getCurrentUserId();
-            xhr.modUrl = `https://${location.hostname}/i/api/graphql/ojPdsZsimiJrUGLR1sjUtA/CreateRetweet`;
+            xhr.modUrl = queryUrl("CreateRetweet");
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] = PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
             if (xhr.modReqHeaders["x-act-as-user-id"]) {
                 xhr.storage.retweeter = xhr.modReqHeaders["x-act-as-user-id"];
             }
         },
         beforeSendBody: (xhr, body) => {
-            return JSON.stringify({
-                variables: {
-                    tweet_id: xhr.storage.tweet_id,
-                    dark_request: false,
-                },
-                queryId: "ojPdsZsimiJrUGLR1sjUtA",
-            });
+            return mutationBody("CreateRetweet", { tweet_id: xhr.storage.tweet_id, dark_request: false });
         },
         afterRequest: (xhr) => {
             let data;
@@ -2086,24 +2012,18 @@ const proxyRoutes = [
                 /\/1.1\/statuses\/unretweet\/(\d+).json/
             )[1];
             xhr.storage.retweeter = getCurrentUserId();
-            xhr.modUrl = `https://${location.hostname}/i/api/graphql/iQtK4dl5hBmXewYZuEOKVw/DeleteRetweet`;
+            xhr.modUrl = queryUrl("DeleteRetweet");
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
             if (xhr.modReqHeaders["x-act-as-user-id"]) {
                 xhr.storage.retweeter = xhr.modReqHeaders["x-act-as-user-id"];
             }
         },
         beforeSendBody: (xhr, body) => {
-            return JSON.stringify({
-                variables: { source_tweet_id: xhr.storage.tweet_id, dark_request: false },
-                queryId: "iQtK4dl5hBmXewYZuEOKVw",
-            });
+            return mutationBody("DeleteRetweet", { source_tweet_id: xhr.storage.tweet_id, dark_request: false });
         },
         afterRequest: (xhr) => {
             let data;
@@ -2136,51 +2056,12 @@ const proxyRoutes = [
             xhr.storage.tweet_id = originalUrl.pathname.match(
                 /\/1.1\/statuses\/show\/(\d+).json/
             )[1];
-            xhr.modUrl = `https://${location.hostname}/i/api/graphql/KwGBbJZc6DBx8EKmyQSP7g/TweetDetail?variables=${encodeURIComponent(
-                JSON.stringify({
-                    focalTweetId: xhr.storage.tweet_id,
-                    with_rux_injections: false,
-                    includePromotedContent: false,
-                    withCommunity: true,
-                    withQuickPromoteEligibilityTweetFields: true,
-                    withBirdwatchNotes: true,
-                    withVoice: true,
-                    withV2Timeline: true,
-                })
-            )}&features=${encodeURIComponent(
-                JSON.stringify({
-                    rweb_lists_timeline_redesign_enabled: false,
-                    blue_business_profile_image_shape_enabled: true,
-                    responsive_web_graphql_exclude_directive_enabled: true,
-                    verified_phone_label_enabled: false,
-                    creator_subscriptions_tweet_preview_api_enabled: false,
-                    responsive_web_graphql_timeline_navigation_enabled: true,
-                    responsive_web_graphql_skip_user_profile_image_extensions_enabled: false,
-                    tweetypie_unmention_optimization_enabled: true,
-                    vibe_api_enabled: true,
-                    responsive_web_edit_tweet_api_enabled: true,
-                    graphql_is_translatable_rweb_tweet_is_translatable_enabled: true,
-                    view_counts_everywhere_api_enabled: true,
-                    longform_notetweets_consumption_enabled: true,
-                    tweet_awards_web_tipping_enabled: false,
-                    freedom_of_speech_not_reach_fetch_enabled: true,
-                    standardized_nudges_misinfo: true,
-                    tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: false,
-                    interactive_text_enabled: true,
-                    responsive_web_text_conversations_enabled: false,
-                    longform_notetweets_rich_text_read_enabled: true,
-                    longform_notetweets_inline_media_enabled: false,
-                    responsive_web_enhance_cards_enabled: false,
-                })
-            )}`;
+            xhr.modUrl = tweetDetailUrl(xhr.storage.tweet_id);
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             let data;
@@ -2208,51 +2089,12 @@ const proxyRoutes = [
         beforeRequest: (xhr) => {
             let originalUrl = new URL(xhr.originalUrl);
             xhr.storage.tweet_id = originalUrl.searchParams.get("id");
-            xhr.modUrl = `https://${location.hostname}/i/api/graphql/KwGBbJZc6DBx8EKmyQSP7g/TweetDetail?variables=${encodeURIComponent(
-                JSON.stringify({
-                    focalTweetId: xhr.storage.tweet_id,
-                    with_rux_injections: false,
-                    includePromotedContent: false,
-                    withCommunity: true,
-                    withQuickPromoteEligibilityTweetFields: true,
-                    withBirdwatchNotes: true,
-                    withVoice: true,
-                    withV2Timeline: true,
-                })
-            )}&features=${encodeURIComponent(
-                JSON.stringify({
-                    rweb_lists_timeline_redesign_enabled: false,
-                    blue_business_profile_image_shape_enabled: true,
-                    responsive_web_graphql_exclude_directive_enabled: true,
-                    verified_phone_label_enabled: false,
-                    creator_subscriptions_tweet_preview_api_enabled: false,
-                    responsive_web_graphql_timeline_navigation_enabled: true,
-                    responsive_web_graphql_skip_user_profile_image_extensions_enabled: false,
-                    tweetypie_unmention_optimization_enabled: true,
-                    vibe_api_enabled: true,
-                    responsive_web_edit_tweet_api_enabled: true,
-                    graphql_is_translatable_rweb_tweet_is_translatable_enabled: true,
-                    view_counts_everywhere_api_enabled: true,
-                    longform_notetweets_consumption_enabled: true,
-                    tweet_awards_web_tipping_enabled: false,
-                    freedom_of_speech_not_reach_fetch_enabled: true,
-                    standardized_nudges_misinfo: true,
-                    tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: false,
-                    interactive_text_enabled: true,
-                    responsive_web_text_conversations_enabled: false,
-                    longform_notetweets_rich_text_read_enabled: true,
-                    longform_notetweets_inline_media_enabled: false,
-                    responsive_web_enhance_cards_enabled: false,
-                })
-            )}`;
+            xhr.modUrl = tweetDetailUrl(xhr.storage.tweet_id);
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             let data;
@@ -2283,21 +2125,15 @@ const proxyRoutes = [
             xhr.storage.tweet_id = originalUrl.pathname.match(
                 /\/1.1\/statuses\/destroy\/(\d+).json/
             )[1];
-            xhr.modUrl = `https://${location.hostname}/i/api/graphql/VaenaVgh5q5ih7kvyVjgtg/DeleteTweet`;
+            xhr.modUrl = queryUrl("DeleteTweet");
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         beforeSendBody: (xhr, body) => {
-            return JSON.stringify({
-                variables: { tweet_id: xhr.storage.tweet_id, dark_request: false },
-                queryId: "VaenaVgh5q5ih7kvyVjgtg",
-            });
+            return mutationBody("DeleteTweet", { tweet_id: xhr.storage.tweet_id, dark_request: false });
         },
     },
     // Tweet replies
@@ -2309,22 +2145,12 @@ const proxyRoutes = [
             xhr.storage.tweet_id = originalUrl.pathname.match(
                 /\/2\/timeline\/conversation\/(\d+).json/
             )[1];
-            let variables = {"focalTweetId":xhr.storage.tweet_id,"with_rux_injections":false,"rankingMode":"Relevance","includePromotedContent":false,"withCommunity":true,"withQuickPromoteEligibilityTweetFields":true,"withBirdwatchNotes":true,"withVoice":true};
-            let features = {"rweb_video_screen_enabled":false,"rweb_cashtags_enabled":true,"profile_label_improvements_pcf_label_in_post_enabled":true,"responsive_web_profile_redirect_enabled":true,"rweb_tipjar_consumption_enabled":false,"verified_phone_label_enabled":false,"creator_subscriptions_tweet_preview_api_enabled":true,"responsive_web_graphql_timeline_navigation_enabled":true,"premium_content_api_read_enabled":false,"communities_web_enable_tweet_community_results_fetch":true,"c9s_tweet_anatomy_moderator_badge_enabled":true,"responsive_web_grok_analyze_button_fetch_trends_enabled":false,"responsive_web_grok_analyze_post_followups_enabled":true,"rweb_cashtags_composer_attachment_enabled":true,"responsive_web_jetfuel_frame":true,"rweb_sports_post_context_enabled":true,"x_elections_post_context_enabled":true,"responsive_web_grok_share_attachment_enabled":true,"responsive_web_grok_annotations_enabled":true,"articles_preview_enabled":true,"responsive_web_edit_tweet_api_enabled":true,"rweb_conversational_replies_downvote_enabled":false,"graphql_is_translatable_rweb_tweet_is_translatable_enabled":true,"view_counts_everywhere_api_enabled":true,"longform_notetweets_consumption_enabled":true,"responsive_web_twitter_article_tweet_consumption_enabled":true,"content_disclosure_indicator_enabled":true,"content_disclosure_ai_generated_indicator_enabled":true,"responsive_web_grok_show_grok_translated_post":true,"responsive_web_grok_analysis_button_from_backend":true,"post_ctas_fetch_enabled":false,"freedom_of_speech_not_reach_fetch_enabled":true,"standardized_nudges_misinfo":true,"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled":true,"longform_notetweets_rich_text_read_enabled":true,"longform_notetweets_inline_media_enabled":false,"responsive_web_nested_quote_preview_enabled":true,"responsive_web_grok_image_annotation_enabled":true,"responsive_web_grok_imagine_annotation_enabled":true,"responsive_web_made_on_x_label_enabled":false,"responsive_web_grok_community_note_auto_translation_is_enabled":true,"responsive_web_enhance_cards_enabled":false};
-            let fieldToggles = {"withPayments":false,"withDmBlocks":false,"withArticleRichContentState":true,"withArticlePlainText":false,"withArticleSummaryText":true,"withArticleVoiceOver":true,"withGrokAnalyze":false,"withDisallowedReplyControls":false};
-            xhr.modUrl = `${NEW_API}/qpemjmVMoTWDvcRT43JIVQ/TweetDetail?${generateParams(
-                features,
-                variables,
-                fieldToggles
-            )}`;
+            xhr.modUrl = tweetDetailUrl(xhr.storage.tweet_id);
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             let data;
@@ -2464,11 +2290,8 @@ const proxyRoutes = [
             // delete xhr.modReqHeaders["X-Csrf-Token"];
             xhr.storage.user_id = xhr.modReqHeaders["x-act-as-user-id"];
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = "en";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
 
         },
         afterRequest: (xhr) => {
@@ -2533,15 +2356,12 @@ const proxyRoutes = [
             let params = new URLSearchParams(url.search);
             let tweet_id = params.get("id");
             let dest = params.get("dest");
-            xhr.modUrl = `https://${location.hostname}/i/api/1.1/strato/column/None/tweetId=${tweet_id},destinationLanguage=None,translationSource=Some(Google),feature=None,timeout=None,onlyCached=None/translation/service/translateTweet`;
+            xhr.modUrl = `${API_BASE}/1.1/strato/column/None/tweetId=${tweet_id},destinationLanguage=None,translationSource=Some(Google),feature=None,timeout=None,onlyCached=None/translation/service/translateTweet`;
         },
         beforeSendHeaders: (xhr) => {
             xhr.modReqHeaders["Content-Type"] = "application/json";
-            xhr.modReqHeaders["X-Twitter-Active-User"] = "yes";
-            xhr.modReqHeaders["X-Twitter-Client-Language"] = navigator.language.split("-")[0];
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
-            delete xhr.modReqHeaders["X-Twitter-Client-Version"];
         },
         afterRequest: (xhr) => {
             const response = JSON.parse(xhr.responseText);
@@ -2785,7 +2605,6 @@ XMLHttpRequest = function () {
                     this.modUrl.includes("x.com/i/api")
                 )
             ) {
-                if(localStorage.device_id) this.setRequestHeader('X-Client-UUID', localStorage.device_id);
                 if(Date.now() - OTD_INIT_TIME < 3000 && !window.solveChallenge) {
                     console.log('waiting for challenge');
                     let i = 0;
@@ -2806,6 +2625,9 @@ XMLHttpRequest = function () {
             }
             if (this.proxyRoute && this.proxyRoute.beforeSendHeaders) {
                 this.proxyRoute.beforeSendHeaders(this);
+            }
+            if (/(^|\.)(x|twitter)\.com$/.test(parsedUrl.hostname)) {
+                applyWebHeaders(this);
             }
             try {
                 for (const [name, value] of Object.entries(this.modReqHeaders)) {

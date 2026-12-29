@@ -100,7 +100,7 @@ document.body.addEventListener("click", function (e) {
         var xhr = new XMLHttpRequest();
         xhr.open(
             "POST",
-            `https://${location.hostname}/i/api/graphql/aoDbu3RHznuiSkQ9aNM67Q/CreateBookmark`,
+            `https://api.${location.hostname}/graphql/aoDbu3RHznuiSkQ9aNM67Q/CreateBookmark`,
             true
         );
         xhr.setRequestHeader("X-Twitter-Active-User", "yes");
@@ -14335,8 +14335,8 @@ document.body.addEventListener("click", function (e) {
                     e +
                     `;path=/;domain=.${location.hostname};max-age=15768000;secure;samesite=none`;
             };
-        (t.setTweetDeckLegacyVersionCookie = function () {
-            s("legacy");
+        (t.clearTweetDeckVersionCookie = function () {
+            document.cookie = `${n}=;path=/;domain=.${location.hostname};max-age=0;secure;samesite=none`;
         }),
             (t.setTweetDeckGryphonVersionCookie = function () {
                 s("beta");
@@ -31029,9 +31029,10 @@ document.body.addEventListener("click", function (e) {
                 (e._temporaryColumns = {}),
                 (e._taskIndex = {}),
                 (e.getMinimumRefreshPeriod = function (e) {
-                    return this.FEED_TYPE_TO_MINIMUM_REFRESH_PERIOD[e]
-                        ? this.FEED_TYPE_TO_MINIMUM_REFRESH_PERIOD[e]
-                        : this.DEFAULT_MINIMUM_REFRESH_PERIOD;
+                    return getMinimumRefreshPeriod(
+                        e,
+                        this.FEED_TYPE_TO_MINIMUM_REFRESH_PERIOD[e] || this.DEFAULT_MINIMUM_REFRESH_PERIOD
+                    );
                 }),
                 (e.init = function () {
                     h.default.subscribe("/storage/column/feeds_changed", function (t, i, n) {
@@ -31142,6 +31143,7 @@ document.body.addEventListener("click", function (e) {
                 }),
                 (e._setPeriodicTask = function (e) {
                     var t = void 0;
+                    e.minimumPeriod = this.getMinimumRefreshPeriod(e.feedType);
                     try {
                         t = this._calculatePeriod(e);
                     } catch (e) {
@@ -31157,6 +31159,8 @@ document.body.addEventListener("click", function (e) {
                 }),
                 (e._doTaskFactory = function (i) {
                     return function (n) {
+                        i.minimumPeriod !== e.getMinimumRefreshPeriod(i.feedType) &&
+                            e._setPeriodicTask(i);
                         var s = (0, c.default)(i.feeds, function (i, s) {
                             return t(i.state), e._refreshFeed(s, n);
                         });
@@ -31196,7 +31200,7 @@ document.body.addEventListener("click", function (e) {
                                 : o,
                         c =
                             TD.decider.get("faster_notifications") && "interactions" === e.feedType
-                                ? Math.min(15, l)
+                                ? Math.min(Math.max(15, e.minimumPeriod), l)
                                 : l;
                     return (
                         TD.util.metric("feed_scheduler:period:faster:" + e.feedType, [c], "metric"),
@@ -52740,7 +52744,7 @@ document.body.addEventListener("click", function (e) {
                         this.processQueryParams(this.initialHref),
                         this.maybeShowWelcomeModal(),
                         this.cleanUrl(),
-                        (0, d.setTweetDeckLegacyVersionCookie)(),
+                        (0, d.clearTweetDeckVersionCookie)(),
                         (0, w.fetchAccountSyncState)().then(function (t) {
                             var i = t.beta_survey_dismissed,
                                 n = t.show_opt_in_modal;

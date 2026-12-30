@@ -12975,19 +12975,6 @@ h6 {
     background: no-repeat 50%;
     background-size: cover;
 }
-.media-image .js-media-gif-container,
-.media-image .js-media-gif {
-    height: 100%;
-}
-.tweet-detail-media .media-image .media-item-gif {
-    top: 0;
-}
-.tweet-detail-media .media-image.is-gif .media-item {
-    border-radius: 0;
-}
-.tweet-detail-media .media-preview:has(.media-image.is-gif) {
-    clip-path: inset(0 round 14px);
-}
 .media-grid-2-mirror > .media-image-container,
 .media-grid-2 > .media-image-container,
 .media-grid-3-mirror > .media-image-container,

@@ -18318,7 +18318,7 @@ document.body.addEventListener("click", function (e) {
         "use strict";
         i.r(t),
             (t.default =
-                '{{#isGalleryView}} <video autoplay loop muted playsinline poster="{{imageSrc}}" style="max-width: 90vw; max-height: min(410px, calc(100vh - 220px));"> <source src="{{src}}" type="{{contentType}}"> </video> {{/isGalleryView}} {{^isGalleryView}} <div class="js-media-gif-container media-item nbfc {{thumbSizeClass}}" style="background-image: url({{imageSrc}})"> {{#isGifActive}} <video class="js-media-gif media-item-gif full-width block {{#isPossiblySensitive}}is-invisible{{/isPossiblySensitive}}" {{#withAutoplay}}autoplay{{/withAutoplay}}  loop src="{{src}}"> <source video-src="{{src}}" type="{{contentType}}" src="{{src}}"> </video> <div class="gif-badge"><i class="sprite sprite-gif"></i></div> <a class="js-gif-pause is-actionable gif-pause" rel="pause"><i class="sprite sprite-gif-pause"></i></a> <a class="js-gif-play pin-all gif-play" rel="play">{{> media/video_overlay}}</a> {{/isGifActive}} {{^isGifActive}} <div class="media-item-gif full-width block" /> {{/isGifActive}} </div> {{/isGalleryView}}');
+                '{{#isGalleryView}} <video autoplay loop muted playsinline poster="{{imageSrc}}" style="max-width: 90vw; max-height: min(410px, calc(100vh - 220px));"> <source src="{{src}}" type="{{contentType}}"> </video> {{/isGalleryView}} {{^isGalleryView}} <div class="js-media-gif-container media-item nbfc {{^isGridGif}}{{thumbSizeClass}}{{/isGridGif}}" data-media-entity-id="{{mediaId}}" style="background-image: url({{imageSrc}})"> {{#isGifActive}} {{#isGridGif}} <a class="js-media-image-link pin-all block" href="{{url}}" rel="mediaPreview" target="_blank" data-media-entity-id="{{mediaId}}"> {{/isGridGif}} <video class="js-media-gif media-item-gif full-width block {{#isPossiblySensitive}}is-invisible{{/isPossiblySensitive}}" {{#withAutoplay}}autoplay{{/withAutoplay}} {{#isGridGif}}muted playsinline preload="none" poster="{{imageSrc}}"{{/isGridGif}} loop src="{{src}}"> <source video-src="{{src}}" type="{{contentType}}" src="{{src}}"> </video> {{#isGridGif}} </a> {{/isGridGif}} <div class="gif-badge"><i class="sprite sprite-gif"></i></div> <a class="js-gif-pause is-actionable gif-pause" rel="pause"><i class="sprite sprite-gif-pause"></i></a> <a class="js-gif-play pin-all gif-play" rel="play">{{> media/video_overlay}}</a> {{/isGifActive}} {{^isGifActive}} <div class="media-item-gif full-width block"></div> {{/isGifActive}} </div> {{/isGalleryView}}');
     },
     function (e, t, i) {
         "use strict";
@@ -18976,7 +18976,7 @@ document.body.addEventListener("click", function (e) {
         "use strict";
         i.r(t),
             (t.default =
-                '<div class="media-image-container {{#isMediaPreviewCompact}}media-image-container-compact{{/isMediaPreviewCompact}} block position-rel"> <a class="js-media-image-link {{#needsSecureUrl}}js-needs-secure-url{{/needsSecureUrl}} pin-all media-image block {{#isPossiblySensitive}}is-invisible{{/isPossiblySensitive}}" {{#needsSecureUrl}}data-original-url="{{mediaPreviewSrc}}"{{/needsSecureUrl}} {{^needsSecureUrl}}style="background-image:url({{mediaPreviewSrc}})"{{/needsSecureUrl}} href="{{url}}" rel="mediaPreview" target="_blank" data-media-entity-id="{{mediaId}}" title="{{altText}}"> {{#isVideo}}{{> media/video_overlay}}{{/isVideo}} {{#isAnimatedGif}}{{> media/video_overlay}}{{/isAnimatedGif}} </a> </div>');
+                '<div class="media-image-container {{#isMediaPreviewCompact}}media-image-container-compact{{/isMediaPreviewCompact}} block position-rel"> {{#isAnimatedGif}} <div class="js-media-preview-container pin-all media-image is-gif {{^withAutoplay}}is-paused{{/withAutoplay}} {{#isPossiblySensitive}}js-media-sensitive-content is-invisible{{/isPossiblySensitive}}"> {{#getAnimatedGifForGrid}} {{> media/animated_gif}} {{/getAnimatedGifForGrid}} </div> {{/isAnimatedGif}} {{^isAnimatedGif}} <a class="js-media-image-link {{#needsSecureUrl}}js-needs-secure-url{{/needsSecureUrl}} pin-all media-image block {{#isPossiblySensitive}}is-invisible{{/isPossiblySensitive}}" {{#needsSecureUrl}}data-original-url="{{mediaPreviewSrc}}"{{/needsSecureUrl}} {{^needsSecureUrl}}style="background-image:url({{mediaPreviewSrc}})"{{/needsSecureUrl}} href="{{url}}" rel="mediaPreview" target="_blank" data-media-entity-id="{{mediaId}}" title="{{altText}}"> {{#isVideo}}{{> media/video_overlay}}{{/isVideo}} </a> {{/isAnimatedGif}} </div>');
     },
     function (e, t, i) {
         "use strict";
@@ -28635,7 +28635,8 @@ document.body.addEventListener("click", function (e) {
                         return e.hasAnimatedGif() || t;
                     });
                 (0, m.default)(this.chirpsWithPlayingGifs, i).forEach(function (e) {
-                    t.ui.unloadGif(e, t.getRenderOptions());
+                    t.ui.unloadGif(e, t.getRenderOptions()),
+                        e.quotedTweet && t.ui.unloadGif(e.quotedTweet, t.getRenderOptions());
                 }, this.ui),
                     i.forEach(function (e) {
                         t.ui.loadGif(e, t.getRenderOptions()),
@@ -40168,6 +40169,7 @@ document.body.addEventListener("click", function (e) {
                 return this;
             }),
             (TD.services.TwitterMedia.prototype.getTwitterPreviewUrl = function () {
+                if (this.isAnimatedGif && !this.isScheduled) return this.entity.media_url_https;
                 var e,
                     t,
                     i = arguments.length > 0 && void 0 !== arguments[0] ? arguments[0] : {},
@@ -40359,19 +40361,24 @@ document.body.addEventListener("click", function (e) {
                     contentType: e.content_type,
                 };
             }),
-            (TD.services.TwitterMedia.prototype.renderAnimatedGifPlaceholder = function (e) {
+            (TD.services.TwitterMedia.prototype.renderAnimatedGifPlaceholder = function (e, isGridGif) {
                 var t = {
+                    mediaId: this.mediaId,
+                    isGridGif: isGridGif,
                     imageSrc: this.getTwitterPreviewUrl(),
                     thumbSizeClass: TD.services.TwitterMedia.thumbSizeClasses[e],
                 };
                 return TD.ui.template.render("media/animated_gif", t);
             }),
-            (TD.services.TwitterMedia.prototype.renderThumb = function (e) {
+            (TD.services.TwitterMedia.prototype.renderThumb = function (e, isGridGif) {
                 var t;
                 if ("twitter" === this.service && "animated_gif" === this.entity.type) {
                     var i = this.chooseVideoVariant();
                     return (
                         (t = {
+                            mediaId: this.mediaId,
+                            url: this.url,
+                            isGridGif: isGridGif,
                             src: i.url,
                             contentType: i.content_type,
                             isGifActive: !0,
@@ -40392,6 +40399,9 @@ document.body.addEventListener("click", function (e) {
                     TD.ui.template.render("status/media_thumb", t)
                 );
             }),
+            (TD.services.TwitterMedia.prototype.getAnimatedGifForGrid = function () {
+                return (0, s.default)({ isGridGif: !0 }, this.getAnimatedGifForPreview());
+            }),
             (TD.services.TwitterMedia.prototype.renderGridView = function (e) {
                 var t = e.isPossiblySensitive,
                     i = {
@@ -40402,6 +40412,9 @@ document.body.addEventListener("click", function (e) {
                         mediaPreviewSrc: this.small(),
                         isVideo: this.isVideo,
                         isAnimatedGif: this.isAnimatedGif,
+                        isGifActive: !0,
+                        withAutoplay: !t && TD.settings.getAutoPlayGifs(),
+                        getAnimatedGifForGrid: this.getAnimatedGifForGrid.bind(this),
                     };
                 return TD.ui.template.render("status/media_image_container", i);
             }),
@@ -46198,49 +46211,57 @@ document.body.addEventListener("click", function (e) {
                 var t = (arguments.length > 1 && void 0 !== arguments[1] ? arguments[1] : {})
                     .mediaPreviewSize;
                 if (!1 !== e.hasMedia()) {
-                    var i = this.getChirpById(e.id).find(".js-media-gif-container");
-                    if (!(i.find(".js-media-gif").length > 0)) {
-                        var n = e.getMedia()[0].renderThumb(t);
-                        i.replaceWith(n);
-                    }
+                    this.getChirpById(e.id).find(".js-media-gif-container").each(function () {
+                        var container = (0, d.default)(this),
+                            media = e.getMedia().find(function (media) {
+                                return media.mediaId === container.attr("data-media-entity-id");
+                            });
+                        if (media && !container.find(".js-media-gif").length)
+                            container.replaceWith(
+                                media.renderThumb(t, container.closest(".media-image").length > 0)
+                            );
+                    });
                 }
             }),
             (TD.ui.Column.prototype.unloadGif = function (e) {
                 var t = (arguments.length > 1 && void 0 !== arguments[1] ? arguments[1] : {})
                     .mediaPreviewSize;
                 if (!1 !== e.hasMedia()) {
-                    var i = this.getChirpById(e.id),
-                        n = i.find(".js-media-gif-container"),
-                        s = e.getMedia()[0].renderAnimatedGifPlaceholder(t);
-                    i.find(".js-media-preview-container").removeClass("is-manually-played"),
-                        this.unloadVideos(n),
-                        n.replaceWith(s);
+                    var column = this;
+                    this.getChirpById(e.id).find(".js-media-gif-container").each(function () {
+                        var container = (0, d.default)(this),
+                            media = e.getMedia().find(function (media) {
+                                return media.mediaId === container.attr("data-media-entity-id");
+                            });
+                        if (!media) return;
+                        container.closest(".js-media-preview-container")
+                            .removeClass("is-manually-played").addClass("is-paused"),
+                            column.unloadVideos(container),
+                            container.replaceWith(media.renderAnimatedGifPlaceholder(
+                                t, container.closest(".media-image").length > 0
+                            ));
+                    });
                 }
             }),
             (TD.ui.Column.prototype.pauseGif = function (e) {
-                var t = this.getChirpById(e.id),
-                    i = t.find(".js-media-preview-container"),
-                    n = t.find(".js-media-gif").get(0);
-                i.hasClass("is-manually-played") ||
-                    (n && !n.paused && n.pause(), i.addClass("is-paused"));
+                this.getChirpById(e.id).find(".js-media-preview-container.is-gif").each(function () {
+                    var container = (0, d.default)(this),
+                        video = container.find(".js-media-gif").get(0);
+                    container.hasClass("is-manually-played") ||
+                        (video && !video.paused && video.pause(), container.addClass("is-paused"));
+                });
             }),
             (TD.ui.Column.prototype.playGifIfNotManuallyPaused = function (e) {
-                var t = this.getChirpById(e.id).find(".js-media-preview-container"),
-                    i = void 0;
-                if (
-                    (TD.settings.getAutoPlayGifs() &&
-                        !t.hasClass("is-manually-paused") &&
-                        t.removeClass("is-paused"),
-                    (i = t.not(".is-paused").find(".js-media-gif").get(0)) && i.paused)
-                ) {
-                    var n = i.play();
-                    n &&
-                        void 0 !== s.default &&
-                        n instanceof s.default &&
-                        n.catch(function (e) {
-                            e.name;
-                        });
-                }
+                this.getChirpById(e.id).find(".js-media-preview-container.is-gif").each(function () {
+                    var container = (0, d.default)(this),
+                        video = container.find(".js-media-gif").get(0);
+                    TD.settings.getAutoPlayGifs() && !container.hasClass("is-manually-paused") &&
+                        container.removeClass("is-paused");
+                    if (video && video.paused && !container.hasClass("is-paused")) {
+                        var playback = video.play();
+                        playback && playback.catch(function () {});
+                    }
+                });
             }),
             (TD.ui.Column.prototype.loadCard = function (e, t) {
                 arguments.length > 2 && void 0 !== arguments[2] && arguments[2];

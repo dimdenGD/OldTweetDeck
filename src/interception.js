@@ -482,6 +482,11 @@ function parseTweetResult(result, expandNote) {
                     ...media,
                     url: media.url ?? (media.indices && characters.slice(...media.indices).join("")),
                     sizes: media.sizes ?? getMediaSizes(media.original_info),
+                    video_info: media.video_info && {
+                        ...media.video_info,
+                        aspect_ratio: media.video_info.aspect_ratio ??
+                            [media.original_info?.width || 16, media.original_info?.height || 9],
+                    },
                 })),
             };
         }

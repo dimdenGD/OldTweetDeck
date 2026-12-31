@@ -11,7 +11,7 @@ solverIframe.style.border = 'none';
 solverIframe.style.opacity = 0;
 solverIframe.style.pointerEvents = 'none';
 solverIframe.tabIndex = -1;
-solverIframe.src = "https://tweetdeck.dimden.dev/solver.html?5"; // check source code of that page to make sure its safe if u dont trust it
+solverIframe.src = "https://tweetdeck.dimden.dev/solver.html?6"; // check source code of that page to make sure its safe if u dont trust it
 fetch(solverIframe.src).catch(() => {
     console.error("Cannot load solver iframe");
     solverErrored = true;
@@ -91,11 +91,12 @@ function findChallengeModuleInHtml(html) {
     return `${m[2]}${names[0]}.js`;
 }
 
-async function findChallengeModule(entryUrl) {
+async function findChallengeModule(entryUrl, imports) {
     let queue = [entryUrl];
     let seen = new Set();
     while(queue.length && seen.size < 30) {
         let url = queue.shift();
+        url = imports[url] || url;
         if(seen.has(url)) continue;
         seen.add(url);
         let code = await fetch(url).then(res => res.text());
@@ -202,7 +203,7 @@ window.addEventListener('message', e => {
         let verificationCode = dom.querySelector('meta[name="twitter-site-verification"]').content;
         let initData;
 
-        let vendorMatch = homepageData.match(/vendor.(\w+).js"/);
+        let vendorMatch = homepageData.match(/\/vendor\.(\w+)\.js"/);
         let entryMatch = homepageData.match(/https:\/\/abs\.twimg\.com\/[\w\/.-]+\/entry-client-[\w-]+\.js/);
         if(vendorMatch) {
             // webpack
@@ -216,10 +217,12 @@ window.addEventListener('message', e => {
             initData = { challenge: challengeData, vendor: vendorData };
         } else if(entryMatch) {
             // vite
-            let challengeUrl = findChallengeModuleInHtml(homepageData) || await findChallengeModule(entryMatch[0]);
+            let importMap = dom.querySelector('script[type="importmap"]')?.textContent;
+            let imports = (importMap && JSON.parse(importMap).imports) || {};
+            let challengeUrl = findChallengeModuleInHtml(homepageData) || await findChallengeModule(entryMatch[0], imports);
             if(!challengeUrl) throw new Error('Challenge module not found');
             console.log(`Found challenge module (${challengeUrl})`);
-            initData = { challengeUrl };
+            initData = { challengeUrl, importMap };
         } else {
             throw new Error('Unknown client');
         }

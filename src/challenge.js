@@ -1,203 +1,3 @@
-// Runs inside the solver iframe (serialized with toString), so it can't use anything from this file.
-// Based on https://tweetdeck.dimden.dev/solver.html, with import map support.
-function solverMain() {
-    function sleep(ms) {
-        return new Promise((resolve) => setTimeout(resolve, ms));
-    }
-
-    function setPageData(data) {
-        let animsDiv = document.getElementById("anims");
-        for (let anim of data.anims) {
-            animsDiv.innerHTML += `\n${anim}`;
-        }
-        let verif = document.querySelector(
-            'meta[name="twitter-site-verification"]'
-        );
-        verif.content = data.verificationCode;
-    }
-
-    let inited = false;
-    let initError = false,
-        solver;
-    window.addEventListener("message", async function (event) {
-        if (event.source !== window.parent) {
-            return;
-        }
-        let data = event.data;
-        // console.log("Solver got message", data);
-        if (data.action === "init") {
-            try {
-                if (inited) return;
-                inited = true;
-                if (data.challengeUrl) {
-                    // new vite client
-                    let url = new URL(data.challengeUrl);
-                    if (url.protocol !== "https:" || url.hostname !== "abs.twimg.com") {
-                        throw new Error("Bad challenge url");
-                    }
-                    setPageData(data);
-                    if (data.importMap) {
-                        // must be registered before the first import, X maps renamed chunks through it
-                        let map = document.createElement("script");
-                        map.type = "importmap";
-                        map.textContent = data.importMap;
-                        document.head.appendChild(map);
-                    }
-                    let mod = await import(url.href);
-                    solver = await mod.default();
-                    event.source.postMessage({ action: "ready" }, event.origin);
-                    console.log("Solver initialized successfully");
-                    return;
-                }
-                window.__SCRIPTS_LOADED__ = {
-                    runtime: true
-                };
-                eval(data.vendor);
-                setPageData(data);
-                const idMatch = data.challenge.match(/\.push\(\[\[\d+\],\{(\d+)[:(]/);
-                if (!idMatch) {
-                    console.error('Module ID not found');
-                    event.source.postMessage({ action: 'initError', error: 'Module ID not found' }, event.origin);
-                    initError = true;
-                    return;
-                }
-                const id = idMatch[1];
-                const assignMatch = data.challenge.match(/(\w+\s*\.\s*default\s*=\s*)\(\s*\)\s*=>/);
-                const propMatch = data.challenge.match(/default:\(\)=>(\w+)\}\)/);
-                const arrayMatch = data.challenge.match(/\.d\([\w$]+,\["default",(\d+),([\w$]+)[,\]]/);
-                if (!assignMatch && !propMatch && !arrayMatch) {
-                    console.error('Default export not found');
-                    event.source.postMessage({ action: 'initError', error: 'Default export not found' }, event.origin);
-                    initError = true;
-                    return;
-                }
-                let patchedChallengeData;
-                if (assignMatch) {
-                    patchedChallengeData = data.challenge.replace(
-                        assignMatch[0],
-                        `${assignMatch[1]}window.__CHALLENGE_FN__=()=>`
-                    );
-                } else if (propMatch) {
-                    const defaultVar = propMatch[1];
-                    patchedChallengeData = data.challenge.replace(
-                        `default:()=>${defaultVar}`,
-                        `default:(window._CHALLENGE=()=>${defaultVar})`
-                    );
-                } else {
-                    const [, flag, defaultVar] = arrayMatch;
-                    patchedChallengeData = data.challenge.replace(
-                        `["default",${flag},${defaultVar}`,
-                        `["default",${flag},(window._CHALLENGE=()=>${defaultVar},${defaultVar})`
-                    );
-                }
-                eval(patchedChallengeData);
-                // 1) Collect all module factories that have already been pushed
-                const chunks = self.webpackChunk_twitter_responsive_web || [];
-                const registry = {};
-                for (const payload of chunks) {
-                    // Each payload looks like: [chunkIds, moreModules, runtime]
-                    // where moreModules is an object: { [moduleId]: factory }
-                    if (payload && payload[1]) Object.assign(registry, payload[1]);
-                }
-
-                // 2) A minimal __webpack_require__ with a cache and a few helpers
-                const cache = {};
-                function wreq(id) {
-                    if (cache[id]) return cache[id].exports;
-                    const factory = registry[id];
-                    if (!factory) throw new Error("No module with id " + id);
-
-                    const module = { id, loaded: false, exports: {} };
-                    cache[id] = module;
-
-                    factory(module, module.exports, wreq);
-
-                    module.loaded = true;
-                    return module.exports;
-                }
-
-                wreq.d = (exports, definition) => {
-                    if (Array.isArray(definition)) {
-                        // newer webpack: flat [name, flag, value, ...] list
-                        for (let i = 0; i < definition.length; i += 3) {
-                            const [key, flag, value] = definition.slice(i, i + 3);
-                            Object.defineProperty(exports, key, { enumerable: true, get: flag && typeof value === "function" ? value : () => value });
-                        }
-                        return;
-                    }
-                    for (const key in definition) {
-                        Object.defineProperty(exports, key, { enumerable: true, get: definition[key] });
-                    }
-                };
-                wreq.r = (exports) => {
-                    if (typeof Symbol !== "undefined" && Symbol.toStringTag) {
-                        Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-                    }
-                    Object.defineProperty(exports, "__esModule", { value: true });
-                };
-                wreq.n = (mod) => {
-                    const getter = mod && mod.__esModule ? () => mod.default : () => mod;
-                    wreq.d(getter, { a: getter });
-                    return getter;
-                };
-                wreq.o = (obj, prop) => Object.prototype.hasOwnProperty.call(obj, prop);
-                wreq.dn = (fn) => {
-                    try {
-                        if (typeof fn === "function" && !fn.name) Object.defineProperty(fn, "name", { value: "default", configurable: true });
-                    } catch {}
-                    return fn;
-                };
-                webpackChunk_twitter_responsive_web[1][1][id](chunks, cache, wreq);
-                if (window.__CHALLENGE_FN__) {
-                    window._CHALLENGE = () => window.__CHALLENGE_FN__;
-                }
-                solver = window._CHALLENGE();
-                solver = solver();
-                event.source.postMessage({ action: "ready" }, event.origin);
-                console.log("Solver initialized successfully");
-            } catch (e) {
-                console.error("Error while initializing solver", e);
-                event.source.postMessage({ action: "initError", error: String(e) }, event.origin);
-                initError = String(e);
-            }
-        } else if (data.action === "solve") {
-            if (initError) {
-                event.source.postMessage(
-                    { action: "error", error: "Challenge initialization error: " + initError, id: data.id },
-                    event.origin
-                );
-                return;
-            }
-            if (!solver) {
-                let i = 0;
-                while (!solver && !initError && i++ < 200) {
-                    await sleep(100);
-                }
-                if (initError || !solver) {
-                    event.source.postMessage(
-                        { action: "error", error: "Challenge initialization error: " + initError, id: data.id },
-                        event.origin
-                    );
-                    return;
-                }
-            }
-            try {
-                let result = await solver(data.path, data.method);
-                // console.log("Solved", data.path, data.method, result);
-                event.source.postMessage(
-                    { action: "solved", result, id: data.id },
-                    event.origin
-                );
-            } catch (e) {
-                event.source.postMessage(
-                    { action: "error", error: e.message, id: data.id },
-                    event.origin
-                );
-            }
-        }
-    });
-}
-
 let solveId = 0;
 let solveCallbacks = {};
 let solverErrored = false;
@@ -211,13 +11,15 @@ solverIframe.style.border = 'none';
 solverIframe.style.opacity = 0;
 solverIframe.style.pointerEvents = 'none';
 solverIframe.tabIndex = -1;
-// Opaque origin: X's challenge code can't touch the page, its storage or cookies.
-solverIframe.setAttribute('sandbox', 'allow-scripts');
-solverIframe.srcdoc = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"><meta name="twitter-site-verification" content="loading"></head>
-<body><div id="anims"></div><script>(${solverMain})()</${'script'}></body>
-</html>`;
+solverIframe.src = "https://tweetdeck.dimden.dev/solver.html?6"; // check source code of that page to make sure its safe if u dont trust it
+fetch(solverIframe.src).catch(() => {
+    console.error("Cannot load solver iframe");
+    solverErrored = true;
+    for(let id in solveCallbacks) {
+        solveCallbacks[id].reject('Solver errored');
+        delete solveCallbacks[id];
+    }
+});
 let injectedBody = document.getElementById('injected-body');
 if(injectedBody) injectedBody.appendChild(solverIframe);
 else {
@@ -316,7 +118,7 @@ function solveChallenge(path, method) {
             return;
         }
         let id = solveId++;
-        solveCallbacks[id] = { resolve, reject, time: Date.now() };
+        solveCallbacks[id] = { resolve, reject, path, method, time: Date.now() };
         if(!solverIframe.contentWindow) {
             solverIframe.addEventListener('load', () => {
                 solverIframe.contentWindow.postMessage({ action: 'solve', id, path, method }, '*');
@@ -420,7 +222,19 @@ window.addEventListener('message', e => {
             let challengeUrl = findChallengeModuleInHtml(homepageData) || await findChallengeModule(entryMatch[0], imports);
             if(!challengeUrl) throw new Error('Challenge module not found');
             console.log(`Found challenge module (${challengeUrl})`);
-            initData = { challengeUrl, importMap };
+            initData = { challengeUrl };
+            if(importMap) {
+                // import map must be in the solver page itself, sandbox keeps it isolated from x.com
+                let solverHtml = await fetch(solverIframe.src).then(res => res.text());
+                solverIframe.setAttribute('sandbox', 'allow-scripts');
+                solverIframe.srcdoc = solverHtml.replace('<head>', () => `<head><script type="importmap">${importMap}</script>`);
+                await new Promise(resolve => solverIframe.addEventListener('load', resolve, { once: true }));
+                // requests sent to the previous page are lost
+                for(let id in solveCallbacks) {
+                    let { path, method } = solveCallbacks[id];
+                    solverIframe.contentWindow.postMessage({ action: 'solve', id, path, method }, '*');
+                }
+            }
         } else {
             throw new Error('Unknown client');
         }

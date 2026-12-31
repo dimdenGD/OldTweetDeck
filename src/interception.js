@@ -1732,39 +1732,35 @@ const proxyRoutes = [
                     querySource: "typed_query",
                     product: "Latest",
                 };
-                xhr.storage.query = variables.rawQuery;
-                xhr.storage.cursor = params.get("since_id");
+                xhr.storage.query = variables.rawQuery.replace(/ since_id:\d+$/, "");
+                xhr.storage.isPoll = xhr.storage.query !== variables.rawQuery;
                 xhr.modUrl = `${queryUrl("SearchTimeline")}?${generateParams(FEATURES, variables)}`;
             } catch (e) {
                 console.error(e);
             }
         },
         openHandler: (xhr, method, url, async, username, password) => {
-            if(!timings.search[xhr.storage.query]) {
-                timings.search[xhr.storage.query] = 0;
-            }
-            if(Date.now() - timings.search[xhr.storage.query] < 60000*1.5 && xhr.storage.cursor) {
-                xhr.storage.cancelled = true;
-            } else {
-                xhr.open(method, url, async, username, password);
-                timings.search[xhr.storage.query] = Date.now();
-            }
+            xhr.open(method, url, async, username, password);
         },
         sendHandler: (xhr, data) => {
-            if(xhr.storage.cancelled) {
+            const key = `${xhr.storage.user_id}-${xhr.storage.query}`;
+            if(xhr.storage.isPoll && Date.now() - (timings.search[key] ?? 0) < 60000*1.5) {
+                xhr.storage.cancelled = true;
                 emulateResponse(xhr);
             } else {
+                timings.search[key] = Date.now();
                 xhr.send(data);
             }
         },
         beforeSendHeaders: (xhr) => {
+            xhr.storage.user_id = xhr.modReqHeaders["x-act-as-user-id"] ?? getCurrentUserId();
             xhr.modReqHeaders["Content-Type"] = "application/json";
             xhr.modReqHeaders["Authorization"] =
                 PUBLIC_TOKENS[0];
         },
         afterRequest: (xhr) => {
             if(xhr.storage.cancelled) {
-                return [];
+                return { modules: [] };
             }
             let data;
             try {
